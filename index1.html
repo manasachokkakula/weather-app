@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Weather App — City Search + Geolocation</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#eef9ff;margin:0}
+    .card{background:#fff;padding:20px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.08);width:380px;max-width:96%;text-align:center}
+    input[type="text"]{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:15px;box-sizing:border-box}
+    .row{display:flex;gap:8px;margin-top:10px}
+    button{flex:1;padding:10px;border-radius:8px;border:none;background:#007bff;color:#fff;cursor:pointer}
+    button.secondary{background:#6c757d}
+    #temp{font-size:36px;font-weight:700;margin:12px 0}
+    #status{color:#333;margin-top:8px}
+    .small{color:#555;font-size:13px;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>Weather App</h3>
+
+    <!-- City search -->
+    <input id="cityInput" placeholder="Type city name (e.g., Delhi)" />
+    <div class="row" style="margin-top:8px">
+      <button id="searchBtn">Search</button>
+      <button id="geoBtn" class="secondary">Use My Location</button>
+    </div>
+
+    <div id="status">Type a city or use your location.</div>
+
+    <div id="result" style="display:block;margin-top:12px">
+      <div id="place" class="small"></div>
+      <div id="temp">--°C</div>
+      <div id="wind" class="small"></div>
+    </div>
+
+    <div class="small" style="margin-top:12px">Tip: If city not found, try adding country or a nearby large city (e.g., "Pune" or "Pune, IN").</div>
+  </div>
+
+<script>
+const cityInput = document.getElementById('cityInput');
+const searchBtn = document.getElementById('searchBtn');
+const geoBtn = document.getElementById('geoBtn');
+const statusEl = document.getElementById('status');
+const placeEl = document.getElementById('place');
+const tempEl = document.getElementById('temp');
+const windEl = document.getElementById('wind');
+
+searchBtn.addEventListener('click', () => {
+  const q = cityInput.value.trim();
+  if (!q) { statusEl.textContent = 'Please type a city name.'; return; }
+  searchCity(q);
+});
+
+geoBtn.addEventListener('click', () => {
+  statusEl.textContent = 'Requesting location…';
+  if (!navigator.geolocation) { statusEl.textContent = 'Geolocation not supported.'; return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => fetchWeatherByCoords(pos.coords.latitude, pos.coords.longitude, 'Your location'),
+    err => { statusEl.textContent = 'Location failed or permission denied.'; }
+  );
+});
+
+// 1) Search city name with Open-Meteo Geocoding API (no API key)
+async function searchCity(query) {
+  statusEl.textContent = `Searching for "${query}"…`;
+  placeEl.textContent = ''; tempEl.textContent = '--°C'; windEl.textContent = '';
+  try {
+    // request 1 result (count=1) to keep responses small
+    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`;
+    const r = await fetch(geoUrl);
+    if (!r.ok) throw new Error('Geocoding API error: ' + r.status);
+    const data = await r.json();
+    if (!data.results || data.results.length === 0) {
+      statusEl.textContent = `City not found: "${query}". Try a nearby major city.`;
+      return;
+    }
+    const place = data.results[0]; // use the top match
+    const display = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}${place.country ? ', ' + place.country : ''}`;
+    fetchWeatherByCoords(place.latitude, place.longitude, display);
+  } catch (e) {
+    console.error('searchCity error', e);
+    statusEl.textContent = 'Error searching city: ' + (e.message || e);
+  }
+}
+
+// 2) Fetch weather by coordinates (Open-Meteo current_weather)
+async function fetchWeatherByCoords(lat, lon, label) {
+  statusEl.textContent = `Fetching weather for ${label}…`;
+  placeEl.textContent = label;
+  tempEl.textContent = '--°C';
+  windEl.textContent = '';
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Weather API error: ' + r.status);
+    const data = await r.json();
+    if (!data.current_weather) throw new Error('No current weather in response.');
+    const cw = data.current_weather;
+    tempEl.textContent = cw.temperature + '°C';
+    windEl.textContent = `Wind: ${cw.windspeed} km/h • code: ${cw.weathercode}`;
+    statusEl.textContent = `Weather updated (${label})`;
+  } catch (e) {
+    console.error('fetchWeatherByCoords error', e);
+    statusEl.textContent = 'Error fetching weather: ' + (e.message || e);
+  }
+}
+
+// Extra: allow pressing Enter in the input to search
+cityInput.addEventListener('keyup', e => { if (e.key === 'Enter') searchBtn.click(); });
+
+</script>
+</body>
+</html>

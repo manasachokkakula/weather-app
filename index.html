@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Weather App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #e8f7ff;
+            margin: 0;
+        }
+        .box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            width: 320px;
+            text-align: center;
+        }
+        button {
+            margin-top: 10px;
+            padding: 10px;
+            width: 100%;
+            border-radius: 8px;
+            border: none;
+            background: #007bff;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        #temp {
+            font-size: 40px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        #status { color: #333; margin: 6px 0; }
+        #wind { color: #555; margin: 4px 0; }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>Weather App</h2>
+    <p id="status">Click a button to get weather</p>
+
+    <div id="temp">--°C</div>
+    <div id="wind"></div>
+
+    <button id="btnGeo">Get Weather (Your Location)</button>
+    <button id="btnTest">Test Weather (Mumbai)</button>
+</div>
+
+<script>
+document.getElementById('btnGeo').addEventListener('click', () => {
+    document.getElementById('status').innerText = 'Getting your location...';
+    if (!navigator.geolocation) {
+        document.getElementById('status').innerText = 'Geolocation NOT supported';
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(success, geoError);
+});
+
+document.getElementById('btnTest').addEventListener('click', () => {
+    // Mumbai coords as example
+    fetchWeather(19.0760, 72.8777, 'Mumbai');
+});
+
+function geoError(err) {
+    console.error('Geolocation error:', err);
+    document.getElementById('status').innerText = 'Location permission denied or failed.';
+}
+
+async function success(position) {
+    const lat = position.coords.latitude;
+    const lon = position.coords.longitude;
+    fetchWeather(lat, lon, 'Your location');
+}
+
+async function fetchWeather(lat, lon, label) {
+    document.getElementById('status').innerText = 'Fetching weather for ' + label + '...';
+    document.getElementById('temp').innerText = '--°C';
+    document.getElementById('wind').innerText = '';
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Network response not ok: ' + res.status);
+        const data = await res.json();
+        if (!data.current_weather) throw new Error('No current_weather in API response');
+
+        const cw = data.current_weather;
+        document.getElementById('temp').innerText = cw.temperature + '°C';
+        document.getElementById('wind').innerText = 'Wind: ' + cw.windspeed + ' km/h';
+        document.getElementById('status').innerText = 'Weather updated (' + label + ')';
+    } catch (e) {
+        console.error('Fetch error:', e);
+        document.getElementById('status').innerText = 'Error fetching weather: ' + e.message;
+    }
+}
+</script>
+
+</body>
+</html>
